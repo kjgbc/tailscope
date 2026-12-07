@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TailScope — Long-tail Solana Token Analytics</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3; --muted:#8b949e;
+    --green:#3fb950; --yellow:#d29922; --orange:#db6d28; --red:#f85149; --accent:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:20px 24px 8px; }
+  header h1 { margin:0; font-size:26px; }
+  header h1 span { color:var(--accent); }
+  header p { color:var(--muted); margin:6px 0 0; max-width:900px; }
+  .meta { color:var(--muted); font-size:13px; padding:0 24px 12px; }
+  .controls { display:flex; gap:10px; flex-wrap:wrap; padding:0 24px 14px; }
+  .controls select, .controls input { background:var(--panel); color:var(--text); border:1px solid var(--line);
+    border-radius:6px; padding:7px 10px; font-size:14px; }
+  .summary { display:flex; gap:12px; flex-wrap:wrap; padding:0 24px 16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 16px; min-width:120px; }
+  .card b { font-size:22px; display:block; }
+  .card span { color:var(--muted); font-size:12px; }
+  .sectors { display:flex; gap:12px; flex-wrap:wrap; padding:0 24px 16px; }
+  .sector-card { cursor:pointer; min-width:180px; }
+  .sector-card b { font-size:17px; }
+  .sector-card span { display:block; }
+  .sector-card:hover { border-color:var(--accent); }
+  .sector-card.active { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 320px; gap:16px; padding:0 24px 24px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border-radius:8px; overflow:hidden; font-size:14px; }
+  th, td { padding:7px 8px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td:last-child { white-space:normal; min-width:110px; }
+  th:first-child, td:first-child, td:nth-child(2), td:nth-child(3) { text-align:left; }
+  th { color:var(--muted); font-size:12px; text-transform:uppercase; cursor:pointer; }
+  tbody tr { cursor:pointer; }
+  tbody tr:hover, tbody tr.sel { background:#1f2a3a; }
+  .band { display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; font-weight:700; }
+  .band.A { background:var(--green); color:#04120a; } .band.B { background:#a3e635; color:#101a05; }
+  .band.C { background:var(--yellow); color:#1a1200; } .band.D { background:var(--red); color:#fff; }
+  .flag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:20px; margin:1px 2px 1px 0;
+    background:#3b1d1d; color:#ffb4ae; border:1px solid #6e2b2b; }
+  .flag.ok { background:#122b1c; color:#7ee2a0; border-color:#1f4d2e; }
+  .scorebar { display:inline-block; width:48px; height:7px; background:#2a313b; border-radius:4px; vertical-align:middle; }
+  .scorebar i { display:block; height:100%; border-radius:4px; background:var(--accent); }
+  aside { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; height:fit-content; position:sticky; top:12px; }
+  aside h2 { margin:0 0 4px; font-size:19px; }
+  aside .muted { color:var(--muted); font-size:13px; word-break:break-all; }
+  .kv { display:grid; grid-template-columns:1fr auto; gap:4px 12px; margin:12px 0; font-size:14px; }
+  .kv dt { color:var(--muted); } .kv dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+  .meter { height:8px; background:#2a313b; border-radius:4px; overflow:hidden; margin:2px 0 10px; }
+  .meter i { display:block; height:100%; background:var(--accent); }
+  footer { color:var(--muted); font-size:12px; padding:0 24px 24px; }
+  #status { padding:20px 24px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>TailScope <span>— Long-tail Solana Token Analytics</span></h1>
+  <p>Every long-tail Solana token, ranked by holder distribution, liquidity depth, pool maturity and momentum — with risk flags that say "look closer", not "this is a scam". Market &amp; onchain data via CoinGecko API; demo board renders from a bundled snapshot when no key is present.</p>
+</header>
+<div class="meta" id="meta">Loading…</div>
+<div class="controls">
+  <select id="bandFilter" aria-label="Score band">
+    <option value="">All score bands</option>
+    <option value="A">Band A (80+)</option>
+    <option value="B">Band B (60–79)</option>
+    <option value="C">Band C (40–59)</option>
+    <option value="D">Band D (&lt;40)</option>
+  </select>
+  <select id="flagFilter" aria-label="Risk flag">
+    <option value="">All risk levels</option>
+    <option value="none">No risk flags</option>
+    <option value="LOW_LIQUIDITY">Low liquidity</option>
+    <option value="HIGH_CONCENTRATION">High concentration</option>
+    <option value="RUG_RISK">Rug risk</option>
+    <option value="HONEYPOT_RISK">Honeypot-risk proxy</option>
+    <option value="STALE_POOL">Stale pool</option>
+  </select>
+  <select id="sectorFilter" aria-label="Sector / narrative">
+    <option value="">All sectors</option>
+    <option value="Meme">Meme</option>
+    <option value="DeFi">DeFi</option>
+    <option value="AI">AI</option>
+    <option value="Gaming">Gaming</option>
+    <option value="Infrastructure">Infrastructure</option>
+    <option value="Other">Other</option>
+  </select>
+  <input id="search" type="search" placeholder="Search symbol or mint…" aria-label="Search">
+</div>
+<div class="summary" id="summary"></div>
+<div class="sectors" id="sectors"></div>
+<main>
+  <div style="overflow-x:auto">
+    <table id="board">
+      <thead><tr>
+        <th data-k="rank">#</th><th data-k="symbol">Token</th><th data-k="sector">Sector</th>
+        <th data-k="tailScopeScore">TailScope</th><th>7d Trend</th>
+        <th data-k="liquidityUsd">Liquidity</th><th data-k="volume24hUsd">24h Vol</th>
+        <th data-k="holderCount">Holders</th><th data-k="top10SharePct">Top-10 %</th>
+        <th>Risk Flags</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="status"></p>
+  </div>
+  <aside id="detail"><h2>Select a token</h2><p class="muted">Click any row to see its full breakdown: the four sub-scores, the composite, and every risk flag with an explanation.</p></aside>
+</main>
+<footer>TailScope M2 — Long Tail hackathon (Superteam × CoinGecko), Analytics / Data &amp; Media track. Sample snapshot: deterministic demo data; live mode refreshes prices/liquidity/volume from the CoinGecko Onchain API. 7-day trend sparklines are derived from the 7-day momentum in the snapshot, not fetched price history. Not financial advice.</footer>
+<script src="./app.js"></script>
+</body>
+</html>
